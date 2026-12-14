@@ -161,6 +161,7 @@
       <div class="field"><label class="lbl" for="projNo">Project number</label><input type="text" id="projNo" placeholder="JVWCD-8MG"><div class="hint">Used in the file name.</div></div>
       <div class="field"><label class="lbl" for="contractor">Contractor</label><input type="text" id="contractor" placeholder="Contractor name"></div>
     </div>
+    <div class="field"><label class="lbl" for="projRep">Project representative <span class="unit">(signs the report)</span></label><input type="text" id="projRep" placeholder="Owner or engineer's representative"></div>
     <div class="field"><label class="lbl" for="site">Site</label><input type="text" id="site" placeholder="8 MG Reservoir, 4100 South"></div>
     <div class="field"><label class="lbl" for="docTitle">Report title (header line 4)</label><input type="text" id="docTitle" value="Daily Coating Inspection Report"></div>
     <div class="field"><label class="lbl" for="inspector">Inspector (you) <span class="req">*</span></label><input type="text" id="inspector" placeholder="Your name" autocomplete="name"></div>
@@ -229,6 +230,7 @@
       <div class="field"><span class="lbl">Method</span>
         <div class="chips" data-multi="method"><button type="button" data-val="Abrasive blast">Abrasive blast</button><button type="button" data-val="Power tool">Power tool</button><button type="button" data-val="Hand tool">Hand tool</button><button type="button" data-val="Water jetting">Water jetting</button><button type="button" data-val="Solvent clean">Solvent clean</button><button type="button" data-val="Pressure wash">Pressure wash</button></div></div>
       <div class="field"><label class="lbl" for="abrasive">Abrasive</label><input type="text" id="abrasive" placeholder="Coal slag, 30/60 mesh"></div>
+      <div class="field"><label class="lbl" for="cleaning">Cleaning</label><input type="text" id="cleaning" placeholder="Blown down with clean, dry air and vacuumed"></div>
       <div class="field"><label class="lbl" for="clean">Cleanliness achieved</label><select id="clean"></select><div class="hint" id="cleanSpec"></div></div>
       <div class="sub-fields">
         <div class="lbl">Surface profile</div>
@@ -735,8 +737,8 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
     coat: ['Applied coat', 'Wet film reading', 'Dry film reading', 'Product label', 'Batch numbers', 'Mixing', 'Defect', 'Other'],
     other: ['General view', 'Other']
   };
-  const TEXT_IDS = ['date', 'reportNo', 'workHours', 'area', 'present', 'envGauge', 'atmosWhy', 'prepLoc', 'prepStart', 'prepEnd', 'prepArea', 'blasters', 'abrasive', 'clean', 'profMethod', 'salts', 'dust', 'prepNotes', 'summary', 'notes'];
-  const SETTING_IDS = ['client', 'project', 'projNo', 'contractor', 'site', 'docTitle', 'inspector', 'sendTo', 'specClean', 'profMin', 'profMax', 'saltMax', 'spreadMin'];
+  const TEXT_IDS = ['date', 'reportNo', 'workHours', 'area', 'present', 'envGauge', 'atmosWhy', 'prepLoc', 'prepStart', 'prepEnd', 'prepArea', 'blasters', 'abrasive', 'cleaning', 'clean', 'profMethod', 'salts', 'dust', 'prepNotes', 'summary', 'notes'];
+  const SETTING_IDS = ['client', 'project', 'projNo', 'contractor', 'site', 'projRep', 'docTitle', 'inspector', 'sendTo', 'specClean', 'profMin', 'profMax', 'saltMax', 'spreadMin'];
   const PROJ_IDS = SETTING_IDS.filter(k => k !== 'inspector');
 
   // ---------- state ----------
@@ -790,7 +792,7 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
   function showHide() {
     $('atmosYes').hidden = seg.atmos !== 'Yes'; $('atmosNo').hidden = seg.atmos !== 'No';
     $('prepYes').hidden = seg.prep !== 'Yes';
-    if (seg.atmos === 'Yes' && !env.length) { env.push({ time: clock(), loc: '', air: '', rh: '', surf: '' }); renderEnv(); }
+    if (seg.atmos === 'Yes' && !env.length) { env.push({ time: clock(), loc: '', wx: (multi.weather || []).join(', '), air: '', rh: '', surfMax: '', surf: '' }); renderEnv(); }
     growAll();
   }
 
@@ -802,11 +804,12 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
   }
   const spreadMin = () => num($('spreadMin').value) != null ? num($('spreadMin').value) : 5;
   function envCalc(r) {
-    const dp = dewF(r.air, r.rh), spread = dp != null && has(r.surf) ? Number(r.surf) - dp : null;
+    const sl = has(r.surf) ? Number(r.surf) : has(r.surfMax) ? Number(r.surfMax) : null;
+    const dp = dewF(r.air, r.rh), spread = dp != null && sl != null ? sl - dp : null;
     const bad = []; if (spread != null && spread < spreadMin()) bad.push('surface under ' + spreadMin() + ' °F above dew point'); if (has(r.rh) && Number(r.rh) > 85) bad.push('humidity over 85%');
     return { dp, spread, bad };
   }
-  const ENV_COLS = [{ k: 'time', l: 'Time', ph: '8:00 AM' }, { k: 'loc', l: 'Location', ph: 'Shell', wide: 1 }, { k: 'air', l: 'Air °F', ph: '55', n: 1 }, { k: 'rh', l: 'RH %', ph: '40', n: 1 }, { k: 'surf', l: 'Surface °F', ph: '52', n: 1 }];
+  const ENV_COLS = [{ k: 'time', l: 'Time', ph: '8:00 AM' }, { k: 'loc', l: 'Location', ph: 'Shell', wide: 1 }, { k: 'wx', l: 'Weather', ph: 'Clear', wide: 1 }, { k: 'air', l: 'Air °F', ph: '55', n: 1 }, { k: 'rh', l: 'RH %', ph: '40', n: 1 }, { k: 'surfMax', l: 'Surface max °F', ph: '58', n: 1 }, { k: 'surf', l: 'Surface min °F', ph: '52', n: 1 }];
   function envText(r) { const c = envCalc(r); if (c.dp == null) return ''; return 'Dew point ' + r1(c.dp) + ' °F' + (c.spread != null ? ', surface ' + r1(c.spread) + ' °F above it' : '') + (c.bad.length ? ' (' + c.bad.join(', ') + ')' : ''); }
   function renderEnv() {
     const host = $('envTbl'); host.innerHTML = '';
@@ -999,7 +1002,7 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
   function atmosSentence() {
     if (seg.atmos === 'No') return 'Atmospheric conditions were not taken' + (val('atmosWhy') ? ' (' + lc1(val('atmosWhy')).replace(/[.]$/, '') + ')' : '') + '.';
     if (seg.atmos !== 'Yes' || !env.length) return '';
-    const rows = env.filter(r => has(r.air) || has(r.rh) || has(r.surf)); if (!rows.length) return '';
+    const rows = env.filter(r => has(r.air) || has(r.rh) || has(r.surf) || has(r.surfMax)); if (!rows.length) return '';
     const bad = rows.filter(r => envCalc(r).bad.length);
     return rows.length + ' atmospheric reading' + (rows.length > 1 ? 's were' : ' was') + ' taken. ' + (bad.length ? 'At ' + joinNames(bad.map(r => r.time || 'one reading')) + ' conditions were outside the limits (' + joinNames([...new Set([].concat(...bad.map(r => envCalc(r).bad)))]) + ').' : 'Conditions were within the limits for coating work at each reading.');
   }
@@ -1009,8 +1012,8 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
     const where = val('area') || val('site');
     out.push(me + ' of Infinity Corrosion Group (ICG) performed coating inspection' + (where ? ' at the ' + lc1(where).replace(/^the /, '').replace(/[.]$/, '') : '') + ' on ' + (fmtDateLong($('date').value) || '____') + (val('client') ? ' for ' + val('client') : '') + '.' + (val('contractor') ? ' ' + val('contractor') + ' is the contractor.' : ''));
     if (val('present')) out.push('Also present: ' + val('present').replace(/[.]$/, '') + '.');
-    [atmosSentence(), prepSentence(), coatSentence()].forEach(s => { if (s) out.push(s); });
-    out.push('Readings and details are in the tables above. Photographs follow.');
+    if (atmosSentence()) out.push(atmosSentence());
+    out.push('The work performed is summarized in the tables above. Photographs follow.');
     return out.join(' ');
   }
   const currentNarrative = () => narrEdited ? $('narrEdit').value : buildNarrative();
@@ -1131,8 +1134,8 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
       Date: $('date').value, Day: dayName($('date').value), ReportNo: val('reportNo'), ReportName: base, ReportFile: base + '.docx', ReportKey: insp.key, MadeOn: made, Inspector: val('inspector'),
       Client: val('client'), Project: val('project'), ProjectNo: val('projNo'), Contractor: val('contractor'), Site: val('site'), Area: val('area'), HoursOnSite: val('workHours'), Weather: (multi.weather || []).join(', '), OthersPresent: val('present'),
       AtmosTaken: seg.atmos || '', AtmosWhyNot: seg.atmos === 'No' ? val('atmosWhy') : '', AtmosGauge: val('envGauge'),
-      Atmospherics: seg.atmos === 'Yes' ? env.map(r => { const c = envCalc(r); return [r.time, r.loc, has(r.air) ? 'air ' + numS(r.air) + ' F' : '', has(r.rh) ? 'RH ' + numS(r.rh) + '%' : '', has(r.surf) ? 'surface ' + numS(r.surf) + ' F' : '', c.dp != null ? 'dew point ' + r1(c.dp) + ' F' : ''].filter(Boolean).join(', '); }).join('; ') : '',
-      PrepDone: seg.prep || '', PrepLocation: val('prepLoc'), PrepStart: val('prepStart'), PrepEnd: val('prepEnd'), PrepAreaSqFt: numS($('prepArea').value), Blasters: numS($('blasters').value), PrepMethod: (multi.method || []).join(', '), Abrasive: val('abrasive'),
+      Atmospherics: seg.atmos === 'Yes' ? env.map(r => { const c = envCalc(r); return [r.time, r.loc, has(r.air) ? 'air ' + numS(r.air) + ' F' : '', has(r.rh) ? 'RH ' + numS(r.rh) + '%' : '', has(r.surfMax) || has(r.surf) ? 'surface ' + [numS(r.surfMax), numS(r.surf)].filter(Boolean).join('/') + ' F' : '', c.dp != null ? 'dew point ' + r1(c.dp) + ' F' : ''].filter(Boolean).join(', '); }).join('; ') : '',
+      PrepDone: seg.prep || '', PrepLocation: val('prepLoc'), PrepStart: val('prepStart'), PrepEnd: val('prepEnd'), PrepAreaSqFt: numS($('prepArea').value), Blasters: numS($('blasters').value), PrepMethod: (multi.method || []).join(', '), Abrasive: val('abrasive'), Cleaning: seg.prep === 'Yes' ? val('cleaning') : '', ProjectRep: val('projRep'),
       CleanlinessSpec: $('specClean').value, Cleanliness: seg.prep === 'Yes' ? $('clean').value : '', ProfileSpec: rangeText(pMin(), pMax()), ProfileMethod: seg.prep === 'Yes' ? $('profMethod').value : '', ProfileReadings: prof.filter(has).join(' '),
       ProfileMin: st ? r1(st.min) : '', ProfileMax: st ? r1(st.max) : '', ProfileAvg: st ? r1(st.avg) : '', SolubleSalts: numS($('salts').value), Dust: $('dust').value, PrepResult: seg.prepResult || '', PrepNotes: val('prepNotes'),
       Primer: coats.primer.on, StripeCoat: coats.stripe.on, IntermediateCoat: coats.inter.on, TopCoat: coats.top.on,
@@ -1141,39 +1144,52 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
     };
     return d;
   }
+  // Report tables follow the ICG Daily Coating Inspection Report form: readings and coats run across as columns.
+  function sideTable(title, labels, cols, opt) {
+    // cols: [{head, vals:[...]}], one value per label. Split into tables of up to `per` columns.
+    const per = (opt && opt.per) || 6, out = [];
+    for (let i = 0; i < Math.max(1, cols.length); i += per) {
+      const part = cols.slice(i, i + per), lw = 3000, w = Math.floor((13950 - lw) / Math.max(part.length, 1)), last = 13950 - lw - w * (part.length - 1);
+      out.push({ kind: 'list', title: title + (cols.length > per ? ' (' + (i / per + 1) + ')' : ''), headers: ['Item'].concat(part.map(c => c.head)), widths: [lw].concat(part.map((_, j) => j === part.length - 1 ? last : w)),
+        rows: labels.map((l, ri) => [{ text: l, bold: 1, align: 'left' }].concat(part.map(c => c.vals[ri]))).filter(r => r.slice(1).some(x => x !== '' && x != null && !(typeof x === 'object' && !x.text))) });
+    }
+    return out;
+  }
   function buildBlocks(d) {
     const B = [];
-    B.push({ kind: 'kv', title: 'Inspection', pairs: [['Date', fmtDate(d.Date) + (d.Day ? ' (' + d.Day + ')' : '')], ['Report no.', d.ReportNo], ['Inspector', d.Inspector + ' (ICG)'], ['Contractor', d.Contractor], ['Site', d.Site], ['Structure or area', d.Area], ['Hours on site', d.HoursOnSite], ['Weather', d.Weather], ['Others present', d.OthersPresent]] });
+    B.push({ kind: 'kv', title: 'Daily coating inspection report', pairs: [['Client', d.Client], ['Report no.', d.ReportNo], ['Project', [d.Project, d.ProjectNo ? '(' + d.ProjectNo + ')' : ''].filter(Boolean).join(' ')], ['Date', fmtDate(d.Date)],
+      ['Site', d.Site], ['Day', d.Day], ['Contractor', d.Contractor], ['Inspector', d.Inspector + ' (ICG)'], ['Structure or area', d.Area], ['Hours on site', d.HoursOnSite], ['Weather', d.Weather], ['Others present', d.OthersPresent]] });
     if (seg.atmos === 'Yes' && env.length) {
-      B.push({ kind: 'list', title: 'Environmental conditions' + (d.AtmosGauge ? ' (' + d.AtmosGauge + ')' : ''), headers: ['Time', 'Location', 'Air (°F)', 'RH (%)', 'Surface (°F)', 'Dew point (°F)', 'Surface above dew point (°F)', 'Within limits'], widths: [1500, 3050, 1300, 1300, 1450, 1650, 2200, 1500],
-        rows: env.map(r => { const c = envCalc(r), bad = c.bad.length; return [r.time, r.loc, numS(r.air), { text: numS(r.rh), tone: has(r.rh) && Number(r.rh) > 85 ? 'warn' : '' }, numS(r.surf), c.dp != null ? r1(c.dp) : '', { text: c.spread != null ? r1(c.spread) : '', tone: c.spread != null && c.spread < spreadMin() ? 'warn' : '' }, { text: c.dp == null ? '' : bad ? 'No' : 'Yes', tone: c.dp == null ? '' : bad ? 'warn' : 'good' }]; }) });
+      const cols = env.map((r, i) => { const c = envCalc(r); return { head: 'Reading ' + (i + 1), vals: [r.time, r.loc, r.wx || '', numS(r.air), { text: numS(r.rh), tone: has(r.rh) && Number(r.rh) > 85 ? 'warn' : '' }, c.dp != null ? r1(c.dp) : '',
+        [numS(r.surfMax), numS(r.surf)].filter(Boolean).join(' / '), { text: c.spread != null ? r1(c.spread) : '', tone: c.spread != null && c.spread < spreadMin() ? 'warn' : '' }, { text: c.dp == null ? '' : c.bad.length ? 'No' : 'Yes', tone: c.dp == null ? '' : c.bad.length ? 'warn' : 'good' }] }; });
+      sideTable('Environmental conditions' + (d.AtmosGauge ? ' (' + d.AtmosGauge + ')' : ''), ['Time', 'Location', 'Weather', 'Air temp (°F)', 'Humidity (%)', 'Dew point (°F)', 'Surface temp max / min (°F)', 'Surface above dew point (°F)', 'Within limits'], cols).forEach(t => B.push(t));
     } else B.push({ kind: 'kv', title: 'Environmental conditions', pairs: [['Atmospherics taken', seg.atmos === 'No' ? 'No' + (d.AtmosWhyNot ? ', ' + lc1(d.AtmosWhyNot) : '') : 'Not recorded']] });
     if (seg.prep === 'Yes') {
       const st = stats(prof), out = prof.filter(has).map(Number).some(profOut);
       const sm = num($('saltMax').value), saltBad = sm != null && has(d.SolubleSalts) && Number(d.SolubleSalts) > sm;
       const cleanBad = d.CleanlinessSpec && d.Cleanliness && d.CleanlinessSpec !== d.Cleanliness;
-      B.push({ kind: 'kv', title: 'Surface preparation', pairs: [['Location', d.PrepLocation], ['Time', [d.PrepStart, d.PrepEnd].filter(Boolean).join(' to ')], ['Area (ft²)', d.PrepAreaSqFt], ['No. of blasters', d.Blasters], ['Method', d.PrepMethod], ['Abrasive', d.Abrasive],
-        ['Cleanliness required', d.CleanlinessSpec], ['Cleanliness achieved', d.Cleanliness, cleanBad ? 'warn' : ''], ['Profile spec (mils)', d.ProfileSpec], ['Profile method', d.ProfileMethod],
-        ['Profile (mils)', st ? 'min ' + r1(st.min) + ', max ' + r1(st.max) + ', avg ' + r1(st.avg) + ' (' + st.n + ' readings)' : '', out ? 'warn' : ''], ['Soluble salts (µg/cm²)', d.SolubleSalts ? d.SolubleSalts + (sm != null ? ' (max ' + sm + ')' : '') : '', saltBad ? 'warn' : ''],
-        ['Dust (ISO 8502-3)', d.Dust], ['Result', d.PrepResult, d.PrepResult === 'Accepted' ? 'good' : d.PrepResult ? 'warn' : ''], ['Prep notes', d.PrepNotes]] });
+      B.push({ kind: 'kv', title: 'Surface preparation', pairs: [['Location', d.PrepLocation], ['Area (ft²)', d.PrepAreaSqFt], ['Start time', d.PrepStart], ['End time', d.PrepEnd], ['Blasters', d.Blasters], ['Abrasive', d.Abrasive],
+        ['Min. profile (mils)', st ? r1(st.min) : '', out ? 'warn' : ''], ['Max. profile (mils)', st ? r1(st.max) : '', out ? 'warn' : ''], ['Ave. profile (mils)', st ? r1(st.avg) + ' (' + st.n + ' readings)' : ''], ['Profile spec (mils)', d.ProfileSpec],
+        ['Method', d.PrepMethod], ['Profile', d.ProfileMethod], ['Cleaning', d.Cleaning], ['Cleanliness', d.Cleanliness + (d.CleanlinessSpec && d.Cleanliness !== d.CleanlinessSpec ? ' (spec ' + shortClean(d.CleanlinessSpec) + ')' : ''), cleanBad ? 'warn' : ''],
+        ['Soluble salts (µg/cm²)', d.SolubleSalts ? d.SolubleSalts + (sm != null ? ' (max ' + sm + ')' : '') : '', saltBad ? 'warn' : ''], ['Dust (ISO 8502-3)', d.Dust], ['Result', d.PrepResult, d.PrepResult === 'Accepted' ? 'good' : d.PrepResult ? 'warn' : ''], ['Prep notes', d.PrepNotes]] });
       const v = prof.filter(has).map(Number);
       if (v.length) { const n = Math.max(5, v.length), w = Math.floor((13950 - 1800) / (n + 3)), last = 13950 - 1800 - w * (n + 2);
         B.push({ kind: 'list', title: 'Surface profile readings (mils)', headers: ['Location'].concat(Array.from({ length: n }, (_, i) => String(i + 1)), ['Min', 'Max', 'Avg']), widths: [1800].concat(Array(n + 2).fill(w), [last]),
           rows: [[d.PrepLocation || 'Prepared surface'].concat(Array.from({ length: n }, (_, i) => i < v.length ? { text: String(v[i]), tone: profOut(v[i]) ? 'warn' : '' } : ''), [r1(st.min), r1(st.max), { text: r1(st.avg), bold: 1 }])] }); }
     } else B.push({ kind: 'kv', title: 'Surface preparation', pairs: [['Surface prep today', seg.prep === 'No' ? 'No' : 'Not recorded']] });
-    B.push({ kind: 'list', title: 'Coats applied today', headers: ['Coat', 'Applied', 'Location', 'Product', 'Color', 'Batch or lot', 'Time', 'Area (ft²)', 'Painters', 'Qty used (gal)'], widths: [1500, 950, 2400, 2500, 1200, 1500, 1500, 900, 850, 650],
-      rows: COATS.map(def => { const r = coatRowData(def), on = r.Applied === 'Yes'; return [{ text: r.Coat, bold: 1, align: 'left' }, { text: r.Applied || 'Not recorded', tone: on ? 'good' : '' }].concat(on ? [{ text: r.Location, align: 'left' }, { text: r.Product, align: 'left' }, r.Color, r.Batch, [r.Start, r.End].filter(Boolean).join(' to '), r.AreaSqFt, r.Painters, r.QtyGal] : ['', '', '', '', '', '', '', '']); }) });
     const on = applied();
     if (on.length) {
-      B.push({ kind: 'list', title: 'Mixing and application', headers: ['Coat', 'Mix ratio', 'Material (°F)', 'Induction (min)', 'Thinner', 'Method', 'Tip', 'Line (ft)', 'WFT spec', 'WFT avg', 'DFT spec', 'DFT min / max / avg'], widths: [1500, 1150, 1050, 1050, 1650, 1600, 750, 850, 1050, 950, 1050, 1250],
-        rows: on.map(def => { const r = coatRowData(def), c = coats[def.k], wo = c.wft.filter(has).map(Number).some(v => cOut(c, v, 'wft')), dO = c.dft.filter(has).map(Number).some(v => cOut(c, v, 'dft'));
-          return [{ text: r.Coat, bold: 1, align: 'left' }, r.MixRatio, r.MaterialTempF, r.InductionMin, [r.Thinner, r.ThinnerQty].filter(Boolean).join(', '), r.Method, r.Tip, r.LineFt, r.WFTSpec, { text: r.WFTAvg, tone: wo ? 'warn' : '' }, r.DFTSpec, { text: r.DFTMin ? r.DFTMin + ' / ' + r.DFTMax + ' / ' + r.DFTAvg : '', tone: dO ? 'warn' : '' }]; }) });
-      const withR = on.filter(def => coats[def.k].wft.some(has) || coats[def.k].dft.some(has));
-      if (withR.length) B.push({ kind: 'list', title: 'Film thickness readings (mils)', headers: ['Coat', 'Wet film readings', 'Dry film readings', 'Notes'], widths: [1700, 3800, 4200, 4250],
-        rows: withR.map(def => { const c = coats[def.k]; return [{ text: def.n, bold: 1, align: 'left' }, c.wft.filter(has).join(', '), c.dft.filter(has).join(', '), { text: c.notes, align: 'left' }]; }) });
+      const cols = on.map(def => { const r = coatRowData(def), c = coats[def.k], wo = c.wft.filter(has).map(Number).some(v => cOut(c, v, 'wft')), dO = c.dft.filter(has).map(Number).some(v => cOut(c, v, 'dft'));
+        return { head: def.n, vals: [{ text: r.Location, align: 'left' }, r.Start, r.End, r.AreaSqFt, r.Painters, { text: r.Product, align: 'left' }, r.Color, r.Batch, r.QtyGal ? r.QtyGal + ' gal' : '', r.MixRatio, r.MaterialTempF ? r.MaterialTempF + ' °F' : '', r.InductionMin ? r.InductionMin + ' min' : '',
+          r.Thinner, r.ThinnerQty, r.Method, r.Tip, r.LineFt ? r.LineFt + ' ft' : '', r.WFTSpec, { text: r.WFT ? r.WFT.split(' ').join(', ') + ' (avg ' + r.WFTAvg + ')' : '', tone: wo ? 'warn' : '' }, r.DFTSpec, { text: r.DFTMin ? r.DFTMin + ' / ' + r.DFTMax + ' / ' + r.DFTAvg : '', tone: dO ? 'warn' : '' }, { text: r.Notes, align: 'left' }] }; });
+      sideTable('Coating application', ['Location', 'Start time', 'End time', 'Area (ft²)', 'No. painters', 'Product name', 'Color', 'Batch or lot', 'Qty used', 'Mix ratio', 'Material temp.', 'Induction time', 'Thinner', 'Thinner qty.', 'Application method', 'Tip size', 'Line length',
+        'Wet film spec (mils)', 'Wet film readings (mils)', 'Dry film spec (mils)', 'Dry film min / max / avg (mils)', 'Notes'], cols, { per: 4 }).forEach(t => B.push(t));
     }
-    const F = [['Summary of work performed', d.Summary], ['Notes and comments', d.Notes]].filter(x => x[1]);
-    if (F.length) B.push({ kind: 'list', title: 'Summary', headers: ['Item', 'Inspector notes'], widths: [2600, 11350], rows: F.map(x => [{ text: x[0], bold: 1, align: 'left' }, { text: x[1], align: 'left' }]) });
+    const notOn = COATS.filter(def => coats[def.k].on !== 'Yes');
+    B.push({ kind: 'kv', title: on.length ? 'Coats not applied today' : 'Coating application', pairs: notOn.map(def => [def.n, coats[def.k].on === 'No' ? 'Not applied' : 'Not recorded']) });
+    B.push({ kind: 'list', title: 'Summary of work performed', headers: ['Summary of work performed'], widths: [13950], rows: [[{ text: d.Summary || draftSummary() || 'None recorded', align: 'left' }]] });
+    B.push({ kind: 'kv', title: 'Sign-off', pairs: [['Inspector', d.Inspector + ' (ICG)'], ['Date', fmtDate(d.Date)], ['Project representative', (d.ProjectRep || '') + '   ____________________'], ['Date', '____________']] });
+    if (d.Notes) B.push({ kind: 'list', title: 'Notes and comments', headers: ['Notes and comments'], widths: [13950], rows: [[{ text: d.Notes, align: 'left' }]] });
     return B;
   }
 
@@ -1275,7 +1291,7 @@ const TEMPLATE_B64 = "UEsDBBQAAAAIAGt2Ml0ToFBVvwEAAJ4KAAATAAAAW0NvbnRlbnRfVHlwZX
     if (!$('date').value) $('date').value = todayIso();
     TEXT_IDS.forEach(id => { $(id).addEventListener('input', onChange); $(id).addEventListener('change', onChange); });
     SETTING_IDS.forEach(id => { const f = () => { saveSettings(); if (['profMin', 'profMax'].includes(id)) refreshProf(); if (id === 'spreadMin') renderEnv(); if (['projNo', 'project'].includes(id)) renderProjects(); onChange(); }; $(id).addEventListener('input', f); $(id).addEventListener('change', f); });
-    $('envAdd').addEventListener('click', () => { env.push({ time: clock(), loc: env.length ? env[env.length - 1].loc : '', air: '', rh: '', surf: '' }); renderEnv(); onChange(); });
+    $('envAdd').addEventListener('click', () => { const pv = env[env.length - 1] || {}; env.push({ time: clock(), loc: pv.loc || '', wx: pv.wx || (multi.weather || []).join(', '), air: '', rh: '', surfMax: '', surf: '' }); renderEnv(); onChange(); });
     $('profMore').addEventListener('click', () => { prof = prof.concat(['', '', '', '', '']); renderProf(); });
     $('hrsStart').addEventListener('click', () => { const m = $('workHours').value.match(/\bto\b\s*(.*)$/); $('workHours').value = (clock() + ' to ' + (m ? m[1].trim() : '')).trim(); onChange(); });
     $('hrsEnd').addEventListener('click', () => { const v = $('workHours').value.trim(), m = v.match(/^(.*?)\s*\bto\b/); $('workHours').value = ((m ? m[1].trim() : v) + ' to ' + clock()).trim(); onChange(); });

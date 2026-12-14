@@ -2,7 +2,7 @@
 // The page: network first (past the browser cache, so updates show right away), saved copy after 4 seconds or when offline.
 // Everything else (JSZip, fonts): saved copy first, refreshed in the background.
 // The build step fills in CACHE (app name plus build stamp) and CORE (files to save on install).
-const CACHE = 'coating-inspection-20261214-1359';
+const CACHE = 'coating-inspection-20261214-1408';
 const PREFIX = 'coating-inspection-';
 const CORE = ["./", "https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"];
 // The page itself must save. Other files (JSZip) save if they can, so one slow CDN never stops offline loading.
